@@ -31,7 +31,7 @@ data:
   # Kubernetes pods with the "scrape=true" annotation.
   prometheus.yml: |
     global:
-      scrape_interval: 15s
+      scrape_interval: {{ .Values.prometheus.scrapeInterval }}
 {{- if .Values.monitoring.alert_manager }}
     rule_files:
       - 'rules.yml'
@@ -56,8 +56,16 @@ data:
       bearer_token_file: /pulsar/tokens/client/token
 {{- end }}
 {{- end }}
+{{- if .Values.prometheus.sampleLimit }}
+      sample_limit: {{ .Values.prometheus.sampleLimit }}
+{{- end }}
       kubernetes_sd_configs:
       - role: pod
+{{- if eq .Values.prometheus.serviceAccount.clusterRole false }}
+        namespaces:
+          names:
+            - {{ .Values.namespace }}
+{{- end }}
       relabel_configs:
       - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
         action: keep
@@ -88,6 +96,7 @@ data:
 {{ toYaml . | indent 6 }}
 {{- end }}
 {{- end }}
+{{- if eq .Values.prometheus.serviceAccount.clusterRole true }}
     - job_name: 'kubernetes-nodes'
       scheme: https
       kubernetes_sd_configs:
@@ -124,6 +133,7 @@ data:
           regex: (.+)
           target_label: __metrics_path__
           replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+{{- end }}
   rules.yml: |
 {{- if .Values.monitoring.alert_manager -}}
 {{- with .Values.alert_manager.rules }}
